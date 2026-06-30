@@ -1,0 +1,152 @@
+# https://clang.llvm.org/docs/ClangFormatStyleOptions.html
+---
+# basic info
+Language: Cpp
+BasedOnStyle: LLVM
+
+# reinterpret certain symbols
+#MacroBlockBegin:
+#MacroBlockEnd:
+#Macros:
+#MacrosSkippedByRemoveParentheses:
+#StatementAttributeLikeMacros:
+#StatementMacros:
+#TypeNames:
+#TypenameMacros:
+#WhitespaceSensitiveMacros:
+
+# alignment
+AlignAfterOpenBracket: BlockIndent
+AlignArrayOfStructures: None
+AlignConsecutiveAssignments: None
+AlignConsecutiveBitFields: None
+AlignConsecutiveDeclarations: None
+AlignConsecutiveMacros: None
+AlignConsecutiveShortCaseStatements:
+  Enabled: false
+AlignEscapedNewlines: DontAlign
+AlignOperands: DontAlign
+AlignTrailingComments: false
+DerivePointerAlignment: false
+PointerAlignment: Middle
+QualifierAlignment: Leave
+
+# allows
+AllowAllArgumentsOnNextLine: false
+AllowAllParametersOfDeclarationOnNextLine: false
+AllowShortBlocksOnASingleLine: Always
+AllowShortCaseExpressionOnASingleLine: true
+AllowShortCaseLabelsOnASingleLine: true
+AllowShortEnumsOnASingleLine: true
+AllowShortFunctionsOnASingleLine: Empty
+AllowShortIfStatementsOnASingleLine: WithoutElse
+AllowShortLoopsOnASingleLine: true
+AlwaysBreakBeforeMultilineStrings: false
+
+# bin packing
+BinPackArguments: false
+BinPackLongBracedList: true
+BinPackParameters: OnePerLine
+
+# brace wrapping
+BreakBeforeBraces: Custom
+BraceWrapping:
+  AfterCaseLabel: false
+  AfterControlStatement: Never
+  AfterEnum: false
+  AfterFunction: false
+  AfterStruct: false
+  AfterUnion: false
+  AfterExternBlock: false
+  BeforeElse: false
+  BeforeWhile: false
+  IndentBraces: false
+  SplitEmptyFunction: false
+  SplitEmptyRecord: false
+
+# line breaks
+BreakAdjacentStringLiterals: false
+BreakAfterAttributes: Leave
+BreakAfterReturnType: Automatic
+BreakBeforeBinaryOperators: None
+#BreakBeforeInlineASMColon: Never # ??
+BreakBeforeTernaryOperators: true
+BreakBinaryOperations: OnePerLine
+BreakFunctionDefinitionParameters: false
+BreakStringLiterals: false
+
+# includes
+IncludeBlocks: Regroup
+IncludeCategories:
+  - Regex: "^<.*"
+    Priority: 1
+  - Regex: '^".*'
+    Priority: 2
+  - Regex: ".*"
+    Priority: 3
+IncludeIsMainRegex: "(_test)?$"
+MainIncludeChar: Quote
+SortIncludes:
+  Enabled: true
+  IgnoreCase: true
+#  IgnoreExtension: true # not recognized by clang-format v21.1.2
+
+# indent sizes
+IndentWidth: 4
+ContinuationIndentWidth: 4
+TabWidth: 8
+UseTab: Never
+ColumnLimit: 120
+
+# indents
+IndentCaseBlocks: false
+IndentCaseLabels: true
+IndentExternBlock: Indent
+IndentGotoLabels: true
+IndentPPDirectives: BeforeHash
+IndentWrappedFunctionNames: false
+PPIndentWidth: -1
+
+# semantic modifications
+EnumTrailingComma: Remove
+InsertBraces: true
+InsertNewlineAtEOF: true
+InsertTrailingCommas: Wrapped
+#IntegerLiteralSeparator: # ??
+#NumericLiteralCase: # ??
+ReflowComments: IndentOnly
+RemoveParentheses: ReturnStatement
+RemoveSemicolon: true
+
+# lines & line end
+KeepEmptyLines:
+  AtEndOfFile: false
+  AtStartOfBlock: false
+  AtStartOfFile: false
+KeepFormFeed: false
+LineEnding: LF
+MaxEmptyLinesToKeep: 1
+RemoveEmptyLinesInUnwrappedLines: true
+SeparateDefinitionBlocks: Always
+
+# macros
+#SkipMacroDefinitionBody:
+
+# spacing
+BitFieldColonSpacing: Both
+SpaceAfterCStyleCast: true
+SpaceAfterLogicalNot: false
+SpaceAroundPointerQualifiers: Both
+SpaceBeforeAssignmentOperators: true
+SpaceBeforeCaseColon: true
+SpaceBeforeParens: ControlStatements
+SpaceBeforeSquareBrackets: false
+SpaceInEmptyBlock: false # deprecated, see SpaceInEmptyBraces
+#SpaceInEmptyBraces: Never # not recognized by clang-format v21.1.2
+SpacesBeforeTrailingComments: 1
+SpacesInLineCommentPrefix:
+  Minimum: 1
+  Maximum: 1
+SpacesInParens: Never
+SpacesInSquareBrackets: false
+...
