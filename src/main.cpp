@@ -1,163 +1,94 @@
+// std
 #include <Arduino.h>
-#include <elapsedMillis.h>
 
-// --- Constants ---
-const int LED_PHASE_MS = 35;
+// local
+#include "Laser.h"
+#include "Link.h"
+#include "Motor.h"
+#include "Protocol.h"
+#include "Session.h"
 
-// --- Motor Pins ---
-const int dirY = 6;
-const int pulY = 7;
-const int dirX = 12;
-const int pulX = 8;
+// pins
+static constexpr uint8_t PIN_LASER = 9;
+static constexpr uint8_t PIN_DIR_X = 12;
+static constexpr uint8_t PIN_PUL_X = 8;
+static constexpr uint8_t PIN_DIR_Y = 6;
+static constexpr uint8_t PIN_PUL_Y = 7;
 
-// --- Laser Pins ---
-const int ledPin = 13;
-const int laserPin = 9;
+// unconnected analog pins, sampled for boot ID entropy
+static constexpr uint8_t ENTROPY_PINS[] = {A0, A1, A2, A3, A4, A5, A6, A7};
+static constexpr uint8_t ENTROPY_ROUNDS = 16;
 
-// --- Motion / Fire State ---
-float speed = 0;
-int direction = 0; // 0=left, 1=right, 2=up, 3=down
-float moveDuration = 0;
-float fireDuration = 0;
+// state
+static Motor plane{PIN_DIR_X, PIN_PUL_X, PIN_DIR_Y, PIN_PUL_Y};
+static Laser laser{PIN_LASER};
+static Link serialLink{Serial};
+static Session session{plane, laser, serialLink};
 
-bool executing = false;
-bool ledPhase = false;
-bool laserPhase = false;
+/// Generate a random, non-zero boot ID. Mixes ADC noise from floating pins and the timing jitter
+/// of the conversions (FNV-1a), seeds the RNG with the result, and draws from it.
+/// @returns The boot ID.
+static uint32_t generateBootId() {
+    uint32_t hash = 2166136261ul;
+    const auto mix = [&hash](const uint32_t value) {
+        for (uint8_t i = 0; i < 4; i++) {
+            hash ^= static_cast<uint8_t>(value >> (8 * i));
+            hash *= 16777619ul;
+        }
+    };
 
-elapsedMillis moveTimer;
-elapsedMillis laserTimer;
-elapsedMicros stepTimer;
-
-// --- For Serial Packet ---
-union {
-    uint8_t b[4];
-    float f;
-} temp;
-
-// --- Function Prototypes ---
-void readSerialPacket();
-void startMotors();
-void handleMotor();
-void handleLaser();
+    uint32_t bootId = 0;
+    while (bootId == 0) {
+        for (uint8_t round = 0; round < ENTROPY_ROUNDS; round++) {
+            for (const uint8_t pin : ENTROPY_PINS) {
+                mix(static_cast<uint32_t>(analogRead(pin)));
+                mix(micros());
+            }
+        }
+        randomSeed(hash);
+        bootId = (static_cast<uint32_t>(random(0x10000)) << 16) |
+            static_cast<uint32_t>(random(0x10000));
+    }
+    return bootId;
+}
 
 void setup() {
-    Serial.begin(115200);
+    // initialize serial connection
+    Serial.begin(Protocol::BAUD_RATE);
 
-    pinMode(dirX, OUTPUT);
-    pinMode(pulX, OUTPUT);
-    pinMode(dirY, OUTPUT);
-    pinMode(pulY, OUTPUT);
+    // init state vars
+    plane.init();
+    laser.init();
 
-    pinMode(ledPin, OUTPUT);
-    pinMode(laserPin, OUTPUT);
-
-    digitalWrite(ledPin, LOW);
-    digitalWrite(laserPin, LOW);
+    // announce the device
+    session.begin(generateBootId(), millis());
 }
 
 void loop() {
-    if (!executing && Serial.available() >= 20) {
-        readSerialPacket();
+    // current time, read once per iteration
+    const unsigned long nowMillis = millis();
+    const unsigned long nowMicros = micros();
 
-        executing = moveDuration > 0 || fireDuration > 0;
+    // 1. advance the hardware
+    laser.update(nowMillis);
+    plane.update(nowMillis, nowMicros);
 
-        if (fireDuration > 0) {
-            digitalWrite(ledPin, HIGH);
-            ledPhase = true;
-            laserTimer = 0;
-        }
+    // 2. report finished actions before accepting new ones
+    session.collectResults(nowMillis);
 
-        if (moveDuration > 0) {
-            startMotors();
-            moveTimer = 0;
-            stepTimer = 0;
-        }
+    // 3. handle at most one received frame
+    const uint8_t * body = nullptr;
+    uint8_t length = 0;
+    if (serialLink.poll(nowMillis, body, length)) {
+        session.handleFrame(body, length, nowMillis, nowMicros);
     }
 
-    if (executing) {
-        handleMotor();
-        handleLaser();
+    // 4. stop moving if the host has gone silent
+    session.checkHostTimeout(nowMillis);
 
-        if ((moveDuration == 0 || moveTimer > moveDuration) && (fireDuration == 0 || (!ledPhase && !laserPhase))) {
-            digitalWrite(pulX, LOW);
-            digitalWrite(pulY, LOW);
-            executing = false;
-        }
-    }
-}
+    // 5. telemetry
+    session.updatePos(nowMillis);
 
-void readSerialPacket() {
-    uint8_t packet[20];
-    Serial.readBytes(packet, 20);
-
-    for (int i = 0; i < 4; ++i) { temp.b[i] = packet[i]; }
-    if (temp.f != -1.0f) {
-        return; // discard malformed packet
-    }
-
-    for (int i = 0; i < 4; ++i) { temp.b[i] = packet[4 * 1 + i]; }
-    speed = temp.f;
-
-    for (int i = 0; i < 4; ++i) { temp.b[i] = packet[4 * 2 + i]; }
-    direction = int(temp.f + 0.5); // round to int
-
-    for (int i = 0; i < 4; ++i) { temp.b[i] = packet[4 * 3 + i]; }
-    moveDuration = temp.f;
-
-    for (int i = 0; i < 4; ++i) { temp.b[i] = packet[4 * 4 + i]; }
-    fireDuration = temp.f;
-}
-
-void startMotors() {
-    // Set direction pins based on 0 = left, 1 = right, 2 = up, 3 = down
-    switch (direction) {
-        case 0 : // left
-            digitalWrite(dirX, HIGH);
-            break;
-        case 1 : // right
-            digitalWrite(dirX, LOW);
-            break;
-        case 2 : // up
-            digitalWrite(dirY, HIGH);
-            break;
-        case 3 : // down
-            digitalWrite(dirY, LOW);
-            break;
-    }
-}
-
-void handleMotor() {
-    if (moveDuration == 0 || moveTimer > moveDuration || speed == 0) { return; }
-
-    unsigned long stepDelay = (unsigned long) (1000000.0 / abs(speed));
-
-    if (stepTimer > stepDelay) {
-        // Alternate stepping X and Y
-        if (direction == 0 || direction == 1) {
-            digitalWrite(pulX, LOW);
-            digitalWrite(pulX, HIGH);
-        } else if (direction == 2 || direction == 3) {
-            digitalWrite(pulY, LOW);
-            digitalWrite(pulY, HIGH);
-        }
-
-        stepTimer = 0;
-    }
-}
-
-void handleLaser() {
-    if (fireDuration == 0) { return; }
-
-    if (ledPhase && laserTimer > LED_PHASE_MS) {
-        digitalWrite(ledPin, LOW);
-        digitalWrite(laserPin, HIGH);
-        ledPhase = false;
-        laserPhase = true;
-        laserTimer = 0;
-    }
-
-    if (!ledPhase && laserPhase && laserTimer > fireDuration) {
-        digitalWrite(laserPin, LOW);
-        laserPhase = false;
-    }
+    // 6. write at most one frame, never blocking
+    serialLink.flush(nowMillis);
 }

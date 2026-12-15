@@ -1,0 +1,170 @@
+connectors:
+  nano:
+    type: Arduino Nano
+    show_name: false
+    pins:
+      - TX
+      - RX
+      - D2
+      - D3
+      - D4
+      - D5
+      - D6
+      - D7
+      - D8
+      - D9
+      - D10
+      - D11
+      - D12
+      - D13
+      - AREF
+      - A0
+      - A1
+      - A2
+      - A3
+      - A4
+      - A5
+      - A6
+      - A7
+      - +3V3
+      - +5V
+      - RESET
+      - GND
+      - VIN
+
+  laser:
+    type: Laser
+    show_name: false
+    pins:
+      - ENA
+      - GND
+
+  x_driver:
+    type: X Driver
+    show_name: false
+    pins:
+      - ENA-
+      - ENA+
+      - DIR-
+      - DIR+
+      - PUL-
+      - PUL+
+      - B-
+      - B+
+      - A-
+      - A+
+      - GND
+      - VCC
+
+  y_driver:
+    type: Y Driver
+    show_name: false
+    pins:
+      - ENA-
+      - ENA+
+      - DIR-
+      - DIR+
+      - PUL-
+      - PUL+
+      - B-
+      - B+
+      - A-
+      - A+
+      - GND
+      - VCC
+
+  motor:
+    type: Motor
+    show_name: false
+    pins: [1, 2, 3, 4, 5, 6, 7, 8, 9, 10, 11, 12, 13, 14, 15]
+    pinlabels:
+      - XA+
+      - XA-
+      - XB+
+      - XB-
+      - YA+
+      - YA-
+      - YB+
+      - YB-
+      - CALX
+      - GNDX
+      - CALY
+      - GNDY
+      - ENDX
+      - ENDY
+      - +5V
+
+  ground:
+    style: simple
+    type: Ground
+
+cables:
+  # step, direction and laser signals from the nano
+  control:
+    type: Control Signals
+    show_name: false
+    category: bundle
+    colors: [BU, BU, BU, BU, BU]
+
+  # driver outputs to the motor connector
+  motor_phases:
+    type: Motor Phases
+    show_name: false
+    category: bundle
+    colors: [BU, BU, BU, BU, BU, BU, BU, BU]
+
+  # +5V from the nano to the stage
+  hallsensor_power:
+    type: Hallsensor Power
+    show_name: false
+    category: bundle
+    colors: [RD]
+
+  # ground connections to the common ground
+  ground_wires:
+    category: bundle
+    type: Ground
+    show_name: false
+    colors: [BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK, BK]
+
+connections:
+  # nano -> drivers / laser
+  - - nano: [D12, D8]
+    - control: [1-2]
+    - x_driver: [DIR+, PUL+]
+  - - nano: [D6, D7]
+    - control: [3-4]
+    - y_driver: [DIR+, PUL+]
+  - - nano: [D9]
+    - control: [5]
+    - laser: [ENA]
+
+  # driver -> motor
+  - - x_driver: [A+, A-, B+, B-]
+    - motor_phases: [1-4]
+    - motor: [YA+, YA-, YB+, YB-]
+  - - y_driver: [A+, A-, B+, B-]
+    - motor_phases: [5-8]
+    - motor: [XA+, XA-, XB+, XB-]
+
+  # nano -> motor hallsensor power
+  - - nano: [+5V]
+    - hallsensor_power: [1]
+    - motor: [+5V]
+
+  # all -> ground
+  - - nano: [GND]
+    - ground_wires: [1]
+    - ground
+  - - laser: [GND]
+    - ground_wires: [2]
+    - ground
+  - - x_driver: [ENA-, ENA+, DIR-, PUL-, GND]
+    - ground_wires: [3-7]
+    - ground
+  - - y_driver: [ENA-, ENA+, DIR-, PUL-, GND]
+    - ground_wires: [8-12]
+    - ground
+  - - motor: [GNDX, GNDY]
+    - ground_wires: [13-14]
+    - ground
