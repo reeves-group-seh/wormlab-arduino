@@ -34,6 +34,12 @@ union {
     float f;
 } temp;
 
+// --- Function Prototypes ---
+void readSerialPacket();
+void startMotors();
+void handleMotor();
+void handleLaser();
+
 void setup() {
     Serial.begin(115200);
 
